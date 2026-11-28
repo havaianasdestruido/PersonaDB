@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import os
 import sys
+from bisect import bisect_left, bisect_right
 from datetime import date, timedelta
 from typing import Any
 from uuid import NAMESPACE_URL, uuid5
@@ -97,6 +98,23 @@ def generate(
     males = [p for p in adults if p["sexo"] == "masculino"]
     females = [p for p in adults if p["sexo"] == "feminino"]
 
+    # Pré-indexa mulheres por data de nascimento para evitar varrer todas as
+    # mulheres e re-parsear datas/conjuntos de pais a cada homem.
+    fem_records = sorted(
+        (
+            _birth(f),
+            idx,
+            f,
+            f["id"],
+            f.get("pai_id"),
+            f.get("mae_id"),
+            frozenset(x for x in (f.get("pai_id"), f.get("mae_id")) if x is not None),
+        )
+        for idx, f in enumerate(females)
+    )
+    fem_births = [rec[0] for rec in fem_records]
+    max_age_diff = timedelta(days=12 * 365)
+
     for m in males:
         if m["id"] in married_ids:
             continue
@@ -107,21 +125,29 @@ def generate(
             continue
 
         # Procura parceira elegível próxima em idade e não parente direta
+        m_id = m["id"]
         m_birth = _birth(m)
         m_end = _end_date(m, today)
-        candidates = [
-            f for f in females
-            if f["id"] not in married_ids
-            and f["id"] != m["id"]
-            and m["id"] not in (f.get("pai_id"), f.get("mae_id"))
-            and f["id"] not in (m.get("pai_id"), m.get("mae_id"))
-            and not (
-                {m.get("pai_id"), m.get("mae_id")} - {None}
-            ).intersection({f.get("pai_id"), f.get("mae_id")} - {None})
-            and abs((_birth(f) - m_birth).days) <= 12 * 365
+        m_pai = m.get("pai_id")
+        m_mae = m.get("mae_id")
+        m_parents = frozenset(x for x in (m_pai, m_mae) if x is not None)
+
+        lo = bisect_left(fem_births, m_birth - max_age_diff)
+        hi = bisect_right(fem_births, m_birth + max_age_diff)
+        matched_with_idx = [
+            (idx, f)
+            for _, idx, f, f_id, f_pai, f_mae, f_parents in fem_records[lo:hi]
+            if f_id not in married_ids
+            and f_id != m_id
+            and m_id != f_pai and m_id != f_mae
+            and f_id != m_pai and f_id != m_mae
+            and not (m_parents & f_parents)
         ]
-        if not candidates:
+        if not matched_with_idx:
             continue
+        # Preserva a ordem original de `females` para manter idêntico o sorteio do RNG.
+        matched_with_idx.sort(key=lambda item: item[0])
+        candidates = [f for _, f in matched_with_idx]
         partner = rng.choice(candidates)
         f_birth = _birth(partner)
         f_end = _end_date(partner, today)
