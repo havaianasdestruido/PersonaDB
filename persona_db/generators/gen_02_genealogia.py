@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import os
 import sys
+from bisect import bisect_left, bisect_right
 from dataclasses import dataclass, field
 from datetime import date, timedelta
 from uuid import NAMESPACE_URL, uuid5
@@ -186,34 +187,65 @@ def _origem_do_sobrenome(sobrenome: str) -> str:
 # parentesco: pais -> filhos
 # ---------------------------------------------------------------------------
 def _parents(personas: list[dict], out: Genealogia, master: SeededRNG) -> None:
-    pool = sorted(personas, key=lambda p: p["data_nascimento"])
+    # Um índice por sexo, ordenado por data de nascimento, permite resolver a
+    # janela de idade parental por bissecção em vez de varrer a população
+    # inteira para cada criança.
+    windows = {
+        s: _ParentWindow(sorted((p for p in personas if p["sexo"] == s),
+                                key=lambda p: p["data_nascimento"]))
+        for s in ("masculino", "feminino")
+    }
     for child in personas:
         rng = master.fork(child["id"], "gen02-parents")
         nasc_c = _birth(child)
         pai = mae = None
         if rng.bernoulli(0.86):
-            pai = _pick_parent(pool, nasc_c, "masculino", child, rng)
+            pai = _pick_parent(windows["masculino"], nasc_c, child, rng)
         if rng.bernoulli(0.86):
-            mae = _pick_parent(pool, nasc_c, "feminino", child, rng)
+            mae = _pick_parent(windows["feminino"], nasc_c, child, rng)
         child["pai_id"] = pai["id"] if pai else None
         child["mae_id"] = mae["id"] if mae else None
         _emit_parentesco(out, child, pai, "pai")
         _emit_parentesco(out, child, mae, "mae")
 
 
-def _pick_parent(pool: list[dict], nasc_child: date, sexo: str,
-                 child: dict, rng: SeededRNG) -> dict | None:
-    candidates = [
-        p for p in pool
-        if p["sexo"] == sexo
-        and p["id"] != child["id"]
-        and _birth(p) <= nasc_child - timedelta(days=18 * 365)
-        and _birth(p) >= nasc_child - timedelta(days=48 * 365)
-        and (_death(p) is None or _death(p) >= nasc_child)
-    ]
+class _ParentWindow:
+    """Candidatos a pai/mãe de uma criança, em ordem de data de nascimento.
+
+    Precomputa datas de nascimento e óbito uma única vez por pessoa e usa busca
+    binária na janela [nasc_child - 48a, nasc_child - 18a], evitando varrer
+    toda a população e re-parsear datas ISO a cada chamada.
+    """
+
+    __slots__ = ("members", "_births", "_deaths")
+
+    def __init__(self, ordered: list[dict]) -> None:
+        self.members = ordered
+        self._births = [_birth(p) for p in ordered]
+        self._deaths = [_death(p) for p in ordered]
+
+    def candidates(self, nasc_child: date, child_id: str) -> list[dict]:
+        lo = bisect_left(self._births, nasc_child - timedelta(days=48 * 365))
+        hi = bisect_right(self._births, nasc_child - timedelta(days=18 * 365))
+        if hi <= lo:
+            return []
+        members = self.members
+        deaths = self._deaths
+        return [
+            members[i]
+            for i in range(lo, hi)
+            if members[i]["id"] != child_id
+            and (deaths[i] is None or deaths[i] >= nasc_child)
+        ]
+
+
+def _pick_parent(window: _ParentWindow, nasc_child: date, child: dict,
+                 rng: SeededRNG) -> dict | None:
+    candidates = window.candidates(nasc_child, child["id"])
     if not candidates:
         return None
-    matched = [c for c in candidates if c["ultimo_sobrenome"] == child["ultimo_sobrenome"]]
+    sobrenome = child["ultimo_sobrenome"]
+    matched = [c for c in candidates if c["ultimo_sobrenome"] == sobrenome]
     return rng.choice(matched if (matched and rng.bernoulli(0.55)) else candidates)
 
 

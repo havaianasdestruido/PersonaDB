@@ -162,8 +162,13 @@ def validate_dataset(
     """Executa todos os validadores e retorna um relatório consolidado."""
     today = simulation_today() if today is None else today
     raw_violations: list[Violation] = []
+    # Os validadores de domínio também aparecem em `CHECKS`; guardamos o resultado
+    # da primeira execução para não varrer o dataset duas vezes.
+    cached_by_fn: dict[Any, list[Violation]] = {}
     for check in CHECKS:
-        raw_violations.extend(check(dataset, today))
+        res = check(dataset, today)
+        cached_by_fn[check] = res
+        raw_violations.extend(res)
 
     # Deduplica violações idênticas produzidas por verificadores base e de domínio
     seen_keys: set[str] = set()
@@ -177,7 +182,9 @@ def validate_dataset(
     n_people = max(1, len(dataset.get("pessoa", [])))
     domain_consistency: dict[str, float] = {}
     for dom_name, fn in DOMAIN_VALIDATORS.items():
-        dom_viols = fn(dataset, today)
+        dom_viols = cached_by_fn.get(fn)
+        if dom_viols is None:
+            dom_viols = fn(dataset, today)
         affected = {v.get("person_id") for v in dom_viols if v.get("person_id")}
         err_count = max(len(affected), len(dom_viols))
         pct = max(0.0, 100.0 * (1.0 - min(n_people, err_count) / n_people))
