@@ -189,6 +189,158 @@ def _terminate_overlapping_contracts(
         persona["desempregado"] = current is None
 
 
+_DERIVED_CONTRACT_PREFIXES = {
+    "historico_emprego": "histemp",
+    "avaliacao_desempenho": "aval",
+    "promocao": "promo",
+    "licenca_trabalho": "lic",
+}
+
+
+class _ContractIndex:
+    """Índice O(total_rows) construído uma vez por `generate` para evitar O(n²)
+    ao encerrar contratos de múltiplas pessoas presas."""
+
+    def __init__(self, existing_tables: dict[str, list[dict[str, Any]]]) -> None:
+        self.existing_tables = existing_tables
+        self.contracts_by_person: dict[str, list[dict[str, Any]]] = {}
+        self.all_contract_ids: set[str] = set()
+        for c in existing_tables.get("contrato_trabalho", []):
+            cid = c.get("id")
+            if cid:
+                self.all_contract_ids.add(cid)
+            pid = c.get("pessoa_id")
+            if pid:
+                self.contracts_by_person.setdefault(pid, []).append(c)
+
+        # Mapeia tabela -> contrato_id -> linhas dependentes.
+        self.rows_by_table_cid: dict[str, dict[str, list[dict[str, Any]]]] = {}
+        # Para tabelas com IDs derivados, pré-computamos id_derivado -> cid uma vez.
+        derived_map_by_table: dict[str, dict[str, str]] = {}
+        for table, prefix in _DERIVED_CONTRACT_PREFIXES.items():
+            if table in existing_tables:
+                derived_map_by_table[table] = {
+                    str(uuid5(NAMESPACE_URL, f"{prefix}-{cid}")): cid
+                    for cid in self.all_contract_ids
+                }
+
+        for table, entries in existing_tables.items():
+            dmap = derived_map_by_table.get(table)
+            by_cid: dict[str, list[dict[str, Any]]] = {}
+            for row in entries:
+                cid = row.get("contrato_id") or (dmap.get(row.get("id")) if dmap else None)
+                if cid:
+                    by_cid.setdefault(cid, []).append(row)
+            self.rows_by_table_cid[table] = by_cid
+
+        self.dismissed: set[str] = {
+            row["contrato_id"]
+            for row in existing_tables.get("demissao", [])
+            if row.get("contrato_id")
+        }
+        self.dropped_all: set[str] = set()
+
+    def terminate(
+        self,
+        person_id: str,
+        prison_start: date,
+        prison_end: date,
+        persona: dict[str, Any],
+        today: date,
+    ) -> None:
+        person_contracts = self.contracts_by_person.get(person_id)
+        if not person_contracts:
+            return
+        kept_person_contracts: list[dict[str, Any]] = []
+        dropped: set[str] = set()
+        shortened: dict[str, str] = {}
+        open_ended: set[str] = set()
+
+        for c in person_contracts:
+            c_ini = date.fromisoformat(c["data_inicio"])
+            c_fim = date.fromisoformat(c["data_fim"]) if c.get("data_fim") else None
+            overlaps = c_ini <= prison_end and (c_fim is None or c_fim >= prison_start)
+            if not overlaps:
+                kept_person_contracts.append(c)
+                continue
+            new_end = prison_start - timedelta(days=1)
+            if new_end > c_ini:
+                if c_fim is None:
+                    open_ended.add(c["id"])
+                c["data_fim"] = new_end.isoformat()
+                shortened[c["id"]] = c["data_fim"]
+                kept_person_contracts.append(c)
+            else:
+                dropped.add(c["id"])
+
+        self.contracts_by_person[person_id] = kept_person_contracts
+        self.dropped_all.update(dropped)
+
+        for table, by_cid in self.rows_by_table_cid.items():
+            for cid, end in shortened.items():
+                for row in by_cid.get(cid, ()):
+                    for field in ("data_inicio", "data_fim", "inicio", "fim",
+                                  "data", "data_vigencia", "mes_referencia"):
+                        if row.get(field) and row[field] > end:
+                            row[field] = end
+                    if table == "holerite":
+                        row["mes_referencia"] = row["mes_referencia"][:8] + "01"
+                    if table == "ferias":
+                        row["dias"] = (date.fromisoformat(row["data_fim"])
+                                       - date.fromisoformat(row["data_inicio"])).days
+                    if table in ("demissao", "historico_emprego"):
+                        row["motivo" if table == "demissao" else "motivo_saida"] = "prisão"
+
+        dismissals = self.existing_tables.setdefault("demissao", [])
+        demissao_by_cid = self.rows_by_table_cid.setdefault("demissao", {})
+        for cid in sorted(open_ended - self.dismissed):
+            row = {
+                "id": str(uuid5(NAMESPACE_URL, f"dem-{cid}")),
+                "contrato_id": cid,
+                "data": shortened[cid],
+                "motivo": "prisão",
+                "tipo": "justa_causa",
+            }
+            dismissals.append(row)
+            demissao_by_cid.setdefault(cid, []).append(row)
+            self.dismissed.add(cid)
+
+        today_iso = today.isoformat()
+        active = [c for c in kept_person_contracts
+                  if c["data_inicio"] <= today_iso
+                  and (not c.get("data_fim") or c["data_fim"] >= today_iso)]
+        current = max(active, key=lambda c: c["data_inicio"], default=None)
+        sal_by_cid = self.rows_by_table_cid.get("salario", {})
+        salaries = [s for s in (sal_by_cid.get(current["id"], ()) if current else ())
+                    if s["data_vigencia"] <= today_iso]
+        salary = max(salaries, key=lambda s: s["data_vigencia"], default={})
+        persona["salario_mensal"] = float(salary.get("valor", 0.0))
+        persona["renda_anual"] = round(persona["salario_mensal"] * 13.3, 2)
+        persona["empresa_atual_id"] = current["empresa_id"] if current else None
+        persona["desempregado"] = current is None
+
+    def flush(self) -> None:
+        if not self.dropped_all:
+            return
+        dropped = self.dropped_all
+        self.existing_tables["contrato_trabalho"] = [
+            c for c in self.existing_tables["contrato_trabalho"]
+            if c.get("id") not in dropped
+        ]
+        for table, entries in self.existing_tables.items():
+            if table == "contrato_trabalho":
+                continue
+            prefix = _DERIVED_CONTRACT_PREFIXES.get(table)
+            dmap = {
+                str(uuid5(NAMESPACE_URL, f"{prefix}-{cid}")): cid
+                for cid in dropped
+            } if prefix else None
+            self.existing_tables[table] = [
+                row for row in entries
+                if (row.get("contrato_id") or (dmap.get(row.get("id")) if dmap else None)) not in dropped
+            ]
+
+
 def generate(
     personas: list[dict[str, Any]],
     seed: int = 7,
@@ -217,6 +369,7 @@ def generate(
 
     tribunais, advogados = _build_catalogs(rows)
     by_id = {p["id"]: p for p in personas}
+    contract_index: _ContractIndex | None = None
     ordered = sorted(personas, key=lambda p: (p.get("geracao", 0), p["idx"]))
     proc_seq = 0
     bo_seq = 0
@@ -340,9 +493,10 @@ def generate(
                     p["foi_preso"] = True
                     prisao_fim = min(end, julg_dt + timedelta(days=months * 30))
                     p["prisao_periodo"] = (julg_dt.isoformat(), prisao_fim.isoformat())
-                    _terminate_overlapping_contracts(
-                        p["id"], julg_dt, prisao_fim, existing_tables, persona=p, today=today
-                    )
+                    if existing_tables and "contrato_trabalho" in existing_tables:
+                        if contract_index is None:
+                            contract_index = _ContractIndex(existing_tables)
+                        contract_index.terminate(p["id"], julg_dt, prisao_fim, p, today)
                 else:
                     tipo_pena = str(rng.choice(["prestacao_servico", "restritiva", "multa"]))
                     dur_str = f"{months} meses de restrição/serviço"
@@ -424,4 +578,6 @@ def generate(
                 "objeto": "Contrato particular fictício de prestação de serviços",
             })
 
+    if contract_index is not None:
+        contract_index.flush()
     return rows
