@@ -217,7 +217,7 @@ class _ParentWindow:
     toda a população e re-parsear datas ISO a cada chamada.
     """
 
-    __slots__ = ("members", "_births", "_deaths")
+    __slots__ = ("_births", "_deaths", "members")
 
     def __init__(self, ordered: list[dict]) -> None:
         self.members = ordered
