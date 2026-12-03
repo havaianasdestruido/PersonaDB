@@ -1,5 +1,12 @@
 # TODO.md — Mega-Schema de Personas Fictícias (PostgreSQL + Motor Probabilístico)
 
+## Commit Convention — Conventional Commits (mandatory)
+
+ALL git commits in this repository MUST follow [Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/):
+`<type>[optional scope][!]: <description>` — e.g. `feat(generators): add domain 42`, `fix(health): clamp survival integral`, `docs: update README`; `!` or a `BREAKING CHANGE:` footer marks a breaking change.
+
+Always use the LATEST version of the spec: fetch <https://www.conventionalcommits.org/> from your sandbox before writing commit messages.
+
 ```markdown
 # TODO.md
 # Mega-Schema de Personas Fictícias

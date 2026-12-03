@@ -3,6 +3,7 @@
 Protocol: each agent exclusively writes its owned files and treats every other file as read-only.
 Dependencies must show `"status": "success"` in `_coordination/agent_status.json`.
 After finishing, agents append their status entry using `_coordination/status.py`.
+Commits: every git commit MUST follow Conventional Commits — see "Commit Convention" in `TODO.MD`.
 
 ## Agent 1 — Infrastructure (completed by coordinator)
 - Own: root dotfiles, `persona_db/pyproject.toml`, `persona_db/docker-compose.yml`,
