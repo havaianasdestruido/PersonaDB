@@ -75,11 +75,13 @@ descrição do PR — quem depende de uma semente específica precisa saber.
 
 ## Mensagens de commit
 
-Formato curto e imperativo, com o escopo quando ajudar:
+Todos os commits seguem [Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/):
+`<tipo>[escopo opcional][!]: <descrição>`. Use sempre a versão mais recente da especificação —
+busque <https://www.conventionalcommits.org/> antes de escrever a mensagem.
 
 ```text
-engines/health: corrige integral de sobrevivência para idades fracionárias
-generators: adiciona domínio 42 (voluntariado)
+fix(health): corrige integral de sobrevivência para idades fracionárias
+feat(generators): adiciona domínio 42 (voluntariado)
 docs: documenta o contrato dos geradores
 ```
 
