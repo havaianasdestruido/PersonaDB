@@ -96,12 +96,22 @@ Como o Pages aceita um único artefato por repositório, o workflow junta as dua
 
 | Caminho publicado | Origem |
 |---|---|
-| `https://havaianasdestruido.github.io/PersonaDB/` | raiz do repositório, construída com Jekyll |
-| `https://havaianasdestruido.github.io/PersonaDB/docs/` | este site, construído com Docusaurus |
+| `https://pato.is-a.dev/PersonaDB/` | raiz do repositório, construída com Jekyll |
+| `https://pato.is-a.dev/PersonaDB/docs/` | este site, construído com Docusaurus |
 
-Por isso `docusaurus.config.ts` usa `url: https://havaianasdestruido.github.io` com
+Por isso `docusaurus.config.ts` usa `url: 'https://pato.is-a.dev'` com
 `baseUrl: '/PersonaDB/docs/'` e `routeBasePath: '/'` no plugin de docs — as páginas ficam
 diretamente sob `/docs/` (por exemplo `/PersonaDB/docs/motores/rng`).
+
+:::caution[Domínio e URLs canônicas]
+O domínio `pato.is-a.dev` é configurado no repositório `havaianasdestruido.github.io` e vale para
+todos os projetos da conta, cada um sob `/<repositório>/`. Não configure um domínio próprio em
+*Settings → Pages* deste repositório: o site perderia o prefixo `/PersonaDB/`.
+
+As URLs canônicas saem de `url` em `docusaurus.config.ts` e de `url` + `baseurl` em `_config.yml`. Se
+o domínio mudar, atualize os dois: uma canônica que aponta para um host que só redireciona impede o
+Google de indexar as páginas ("Página alternativa com tag canônica adequada").
+:::
 
 :::note Workflow Jekyll legado
 `jekyll-gh-pages.yml` continua no repositório, mas só roda por `workflow_dispatch`: o artefato dele

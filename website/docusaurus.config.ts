@@ -19,7 +19,9 @@ const config: Config = {
     v4: true,
   },
 
-  url: `https://${ORG}.github.io`,
+  // Base das URLs canônicas (rel=canonical, og:url, hreflang e sitemap). Precisa ser
+  // o domínio próprio: havaianasdestruido.github.io apenas redireciona para ele.
+  url: 'https://pato.is-a.dev',
   // O site Jekyll legado continua na raiz de /PersonaDB/; a documentação
   // Docusaurus é publicada em /PersonaDB/docs/ pelo workflow docs.yml.
   baseUrl: `/${REPO}/docs/`,

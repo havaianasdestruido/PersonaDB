@@ -1,5 +1,11 @@
-# Configuração do site Jekyll publicado na raiz de https://havaianasdestruido.github.io/PersonaDB/
-#
+# Configuração do site Jekyll publicado na raiz de https://pato.is-a.dev/PersonaDB/
+
+# Base das URLs canônicas (rel=canonical e og:url). Sem estes valores o Jekyll
+# consulta a API do GitHub a cada build e, se ela falhar, volta silenciosamente
+# para http://havaianasdestruido.github.io/PersonaDB.
+url: https://pato.is-a.dev
+baseurl: /PersonaDB
+
 # O diretório website/ contém o código-fonte do site Docusaurus, que é
 # construído separadamente e acoplado em /docs pelo workflow docs.yml.
 # Excluí-lo evita que o Jekyll tente interpretar as páginas .md da documentação.
