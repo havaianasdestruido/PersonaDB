@@ -37,7 +37,7 @@ Esses arquivos **não são versionados** (exceto `stats.json`): são regenerados
 ## Publicação
 
 O workflow `.github/workflows/docs.yml` publica automaticamente em
-<https://havaianasdestruido.github.io/PersonaDB/docs/> a cada push na `main`. O mesmo workflow
-constrói a raiz do repositório com Jekyll (`https://havaianasdestruido.github.io/PersonaDB/`) e
+<https://pato.is-a.dev/PersonaDB/docs/> a cada push na `main`. O mesmo workflow
+constrói a raiz do repositório com Jekyll (`https://pato.is-a.dev/PersonaDB/`) e
 acopla esta documentação em `/docs`, porque o GitHub Pages publica um único artefato por
 repositório. Em pull requests o build roda sem publicar.
