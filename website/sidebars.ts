@@ -13,7 +13,12 @@ const sidebars: SidebarsConfig = {
       type: 'category',
       label: 'Começando',
       collapsed: false,
-      link: {type: 'generated-index', title: 'Começando com o PersonaDB'},
+      link: {
+        type: 'generated-index',
+        title: 'Começando com o PersonaDB',
+        description:
+          'Instalação, primeiro dataset, PostgreSQL e configuração: os primeiros passos para gerar dados sintéticos com o PersonaDB.',
+      },
       items: [
         'comecando/instalacao',
         'comecando/primeiro-dataset',
@@ -24,7 +29,12 @@ const sidebars: SidebarsConfig = {
     {
       type: 'category',
       label: 'Arquitetura',
-      link: {type: 'generated-index', title: 'Arquitetura do PersonaDB'},
+      link: {
+        type: 'generated-index',
+        title: 'Arquitetura do PersonaDB',
+        description:
+          'Visão geral, determinismo, pipeline, contratos de dados e estrutura de diretórios do motor de geração do PersonaDB.',
+      },
       items: [
         'arquitetura/visao-geral',
         'arquitetura/determinismo',
@@ -72,7 +82,12 @@ const sidebars: SidebarsConfig = {
     {
       type: 'category',
       label: 'Linha de comando',
-      link: {type: 'generated-index', title: 'Ferramentas de linha de comando'},
+      link: {
+        type: 'generated-index',
+        title: 'Ferramentas de linha de comando',
+        description:
+          'Comandos do PersonaDB: generate, run-validators, export, bulk-insert, benchmark, document-schema e os atalhos do Makefile.',
+      },
       items: [
         'cli/generate',
         'cli/run-validators',
@@ -86,7 +101,12 @@ const sidebars: SidebarsConfig = {
     {
       type: 'category',
       label: 'Guias',
-      link: {type: 'generated-index', title: 'Guias práticos'},
+      link: {
+        type: 'generated-index',
+        title: 'Guias práticos',
+        description:
+          'Guias práticos do PersonaDB: criar um novo domínio, consultas SQL, testes, desempenho e como documentar o projeto.',
+      },
       items: [
         'guias/novo-dominio',
         'guias/consultas-sql',
@@ -98,7 +118,12 @@ const sidebars: SidebarsConfig = {
     {
       type: 'category',
       label: 'Projeto',
-      link: {type: 'generated-index', title: 'Sobre o projeto'},
+      link: {
+        type: 'generated-index',
+        title: 'Sobre o projeto',
+        description:
+          'Ética e limitações, como contribuir, CI e qualidade e o glossário do PersonaDB, gerador determinístico de dados sintéticos.',
+      },
       items: [
         'projeto/etica-e-limitacoes',
         'projeto/contribuindo',
